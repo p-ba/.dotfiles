@@ -16,8 +16,6 @@ This repo mirrors `$HOME` where practical:
 - `.config/nvim` -> `~/.config/nvim`
 - `.config/ghostty/config` -> `~/Library/Application Support/com.mitchellh.ghostty/config` (macOS), or
   `${XDG_CONFIG_HOME:-~/.config}/ghostty/config` (Linux)
-- `.codex/AGENTS.md` -> `~/.codex/AGENTS.md`
-- `.codex/agents` -> `~/.codex/agents`
 - `.codex/rules` -> `~/.codex/rules`
 - `.claude/settings.json` -> `~/.claude/settings.json`
 - `.claude/CLAUDE.md` -> `~/.claude/CLAUDE.md`
@@ -36,12 +34,11 @@ Vim config is intentionally not included.
 - Emacs' nested `.git` directory was removed from `.emacs.d` during migration.
 - `~/.codex` is always a real, local Codex runtime directory. It holds auth, sessions, caches, plugins, and the
   user-owned `config.toml`; none of that runtime state is linked into or tracked by this repository.
-- Setup links only durable Codex guidance (`AGENTS.md`), custom roles (`agents/`), and command rules (`rules/`) from
+- Setup links only Codex command rules (`rules/`) from
   Git. It does not seed, compare, or overwrite the local `~/.codex/config.toml`.
 - A legacy whole-directory `~/.codex` symlink is backed up without following it and replaced with a real directory.
   Migrate runtime state from the old referent before running setup on a legacy installation; the 2026-08-14 upgrade of
-  this repository performed that move in place. Existing local `AGENTS.md`, `agents/`, or `rules/` entries are backed up
-  individually before the managed links are installed.
+  this repository performed that move in place. An existing local `rules/` directory is backed up before linking.
 - `~/.claude` is likewise a real, local Claude Code runtime directory (sessions, projects, plugins, caches, history).
   Setup links only the durable user `settings.json`, global guidance (`CLAUDE.md`), custom agents (`agents/`), and hook
   scripts (`hooks/`) from Git; missing sources are skipped. Project-level `.claude/settings.local.json` files stay
@@ -52,11 +49,8 @@ Vim config is intentionally not included.
   and allow its notifications to make them clickable: a click brings the terminal app (Ghostty by default) forward and
   switches the most recently used tmux client to Claude's pane. Without it, `osascript` shows a plain notification
   (allow Script Editor's notifications if none appear); Linux uses `notify-send` when installed.
-- The local Codex config uses Sol for the primary session. The lead role inherits its parent session's model and
-  reasoning effort; the reviewer uses Sol/high, default and implementation work use Terra, and focused read-only
-  exploration and validation use Luna/medium. Shell aliases keep `codex` on its normal approval safeguards, `c` is the
-  same command, and `ca` opts into automatic approval review. Start a new Codex session after changing guidance or
-  roles.
+- Codex uses its default subagents. Shell aliases keep `codex` on its normal approval safeguards, `c` is the
+  same command, and `ca` opts into automatic approval review.
 - On macOS, setup runs `scripts/macos-default-editor.sh` to make Sublime Text the Finder default for plain-text and
   common source-code types (including `.ts`, which macOS also maps to MPEG-2 video). HTML, SVG, RTF, and CSV keep their
   existing apps. The script can be run on its own and accepts `--dry-run`.

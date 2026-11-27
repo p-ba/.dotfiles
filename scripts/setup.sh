@@ -109,15 +109,15 @@ link_codex() {
   local source="$DOTFILES_DIR/.codex"
   local target="$HOME/.codex"
 
-  if [[ ! -f "$source/AGENTS.md" || ! -d "$source/agents" || ! -d "$source/rules" ]]; then
+  if [[ ! -d "$source/rules" ]]; then
     echo "skip incomplete Codex source: $source" >&2
     return 0
   fi
 
-  link_runtime_entries Codex "$source" "$target" AGENTS.md agents rules
+  link_runtime_entries Codex "$source" "$target" rules
 
   # Codex owns ~/.codex/config.toml as local runtime state; the dotfiles repo
-  # only manages durable guidance (AGENTS.md), custom agents, and command rules.
+  # only manages command rules.
   echo "ok: Codex config stays local: $target/config.toml"
 }
 

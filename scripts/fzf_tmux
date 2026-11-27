@@ -65,7 +65,7 @@ _dotfiles_fzf_tmux() {
     if [[ -z "${TMUX:-}" ]]; then
         tmux attach -t "$session_name"
     else
-        tmux switch -t "$session_name"
+        tmux switch-client -t "$session_name"
     fi
 }
 

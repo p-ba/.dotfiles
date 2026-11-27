@@ -2,8 +2,8 @@
 
 This repository mirrors `$HOME` where practical. Tracked configuration lives at the repository root (for example
 `.config/`, `.codex/`, `.emacs.d/`, `.tmux/`, shell and Git dotfiles); `scripts/setup.sh` links those paths into the
-home directory. Codex is the exception: `~/.codex` stays a real local runtime directory while only durable guidance and
-custom agents are linked from this repository. Treat ignored runtime, auth, cache, and session data as local state
+home directory. Codex is the exception: `~/.codex` stays a real local runtime directory while only command rules
+are linked from this repository. Treat ignored runtime, auth, cache, and session data as local state
 rather than source material.
 
 ## Safe scope

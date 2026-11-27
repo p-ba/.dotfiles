@@ -15,12 +15,8 @@ node_modules/
 # tmux plugin installs
 .tmux/plugins/
 
-# Codex local auth/config/runtime state; keep only durable guidance and roles
+# Codex local auth/config/runtime state; keep only command rules
 .codex/*
-!.codex/AGENTS.md
-!.codex/agents/
-.codex/agents/*
-!.codex/agents/*.toml
 !.codex/rules/
 .codex/rules/*
 !.codex/rules/*.rules
