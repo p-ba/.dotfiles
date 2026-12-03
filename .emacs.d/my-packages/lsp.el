@@ -32,7 +32,10 @@
   (add-to-list
    'eglot-server-programs
    `(vue-mode . ("typescript-language-server" "--stdio" :initializationOptions ,vue-ts-options)))
-  (add-to-list 'eglot-server-programs '(swift-mode . ("xcrun" "sourcekit-lsp")))
+  (add-to-list 'eglot-server-programs
+               (if (eq system-type 'darwin)
+                   '(swift-mode . ("xcrun" "sourcekit-lsp"))
+                 '(swift-mode . ("sourcekit-lsp"))))
   (add-to-list 'eglot-server-programs '(php-mode "intelephense" "--stdio"))
   (add-to-list 'eglot-server-programs '(php-ts-mode "intelephense" "--stdio"))
   (add-to-list 'eglot-server-programs '(typescript-mode "typescript-language-server" "--stdio"))

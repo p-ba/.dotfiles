@@ -4,16 +4,26 @@ Single home for personal configuration.
 
 ## Install
 
+Run these commands in a macOS or Linux shell. On Windows, open your WSL distro and clone into its Linux home directory
+(`~/.dotfiles`), rather than under `/mnt/c`. Setup configures the tools running inside that distro.
+
 ```bash
 git clone git@github.com:p-ba/.dotfiles.git ~/.dotfiles
+~/.dotfiles/scripts/setup.sh --dry-run
 ~/.dotfiles/scripts/setup.sh
 ```
+
+Setup requires Bash and Git. Start a new shell after linking. If you already have a `~/.bash_profile`, make sure it
+sources `~/.profile`. Install the tools you use inside the same environment: the project picker needs Zsh and `fzf`, and
+uses `tmux` for sessions. The Neovim config uses `vim.pack` (Neovim 0.12+). For clipboard support, install
+`wl-clipboard` on Wayland/WSLg or `xclip` on X11. Git signs commits by default; configure a GPG key or run
+`git config --file ~/.gitconfig.local commit.gpgsign false` on machines where you do not sign commits.
 
 ## Layout
 
 This repo mirrors `$HOME` where practical:
 
-- `.config/nvim` -> `~/.config/nvim`
+- `.config/nvim` -> `${XDG_CONFIG_HOME:-~/.config}/nvim`
 - `.config/ghostty/config` -> `~/Library/Application Support/com.mitchellh.ghostty/config` (macOS), or
   `${XDG_CONFIG_HOME:-~/.config}/ghostty/config` (Linux)
 - `.codex/rules` -> `~/.codex/rules`
@@ -22,7 +32,7 @@ This repo mirrors `$HOME` where practical:
 - `.claude/agents` -> `~/.claude/agents`
 - `.claude/hooks` -> `~/.claude/hooks`
 - `.config/sublime-text/Packages/User` -> `~/Library/Application Support/Sublime Text/Packages/User` (macOS) or
-  `~/.config/sublime-text/Packages/User` (Linux)
+  `${XDG_CONFIG_HOME:-~/.config}/sublime-text/Packages/User` (Linux)
 - `.emacs.d` -> `~/.emacs.d`
 - shell/git/tmux/ripgrep files -> their normal home paths
 
@@ -30,12 +40,14 @@ Vim config is intentionally not included.
 
 ## Notes
 
+- The Ctrl-F project picker searches `~/Projects` on Linux/WSL and `/Volumes/Projects` on macOS. Set
+  `export DOTFILES_PROJECTS_DIR="/path/to/projects"` in `~/.profile.local` to use another root.
 - Existing targets are backed up under `~/.dotfiles-backup/<timestamp>/` before symlinking.
 - Emacs' nested `.git` directory was removed from `.emacs.d` during migration.
 - `~/.codex` is always a real, local Codex runtime directory. It holds auth, sessions, caches, plugins, and the
   user-owned `config.toml`; none of that runtime state is linked into or tracked by this repository.
-- Setup links only Codex command rules (`rules/`) from
-  Git. It does not seed, compare, or overwrite the local `~/.codex/config.toml`.
+- Setup links only Codex command rules (`rules/`) from Git. It does not seed, compare, or overwrite the local
+  `~/.codex/config.toml`.
 - A legacy whole-directory `~/.codex` symlink is backed up without following it and replaced with a real directory.
   Migrate runtime state from the old referent before running setup on a legacy installation; the 2026-08-14 upgrade of
   this repository performed that move in place. An existing local `rules/` directory is backed up before linking.
@@ -49,8 +61,8 @@ Vim config is intentionally not included.
   and allow its notifications to make them clickable: a click brings the terminal app (Ghostty by default) forward and
   switches the most recently used tmux client to Claude's pane. Without it, `osascript` shows a plain notification
   (allow Script Editor's notifications if none appear); Linux uses `notify-send` when installed.
-- Codex uses its default subagents. Shell aliases keep `codex` on its normal approval safeguards, `c` is the
-  same command, and `ca` opts into automatic approval review.
+- Codex uses its default subagents. Shell aliases keep `codex` on its normal approval safeguards, `c` is the same
+  command, and `ca` opts into automatic approval review.
 - On macOS, setup runs `scripts/macos-default-editor.sh` to make Sublime Text the Finder default for plain-text and
   common source-code types (including `.ts`, which macOS also maps to MPEG-2 video). HTML, SVG, RTF, and CSV keep their
   existing apps. The script can be run on its own and accepts `--dry-run`.

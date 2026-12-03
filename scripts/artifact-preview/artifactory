@@ -1,0 +1,234 @@
+#!/usr/bin/python3
+"""Artifactory: give a local file a stable browser preview URL."""
+import argparse
+import mimetypes
+import os
+import re
+import secrets
+import sqlite3
+import stat
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import quote, unquote, urlsplit
+
+DATA = Path.home() / ".local/share/artifact-preview"
+HOST = "127.0.0.1"
+PORT = 8765
+LIB = DATA / "lib"
+sys.path.insert(0, str(LIB))
+from render import FORMATS, page  # noqa: E402
+
+ASSETS = {"document.css": "text/css", "diagrams.js": "text/javascript", "mermaid.min.js": "text/javascript"}
+MAX_DOCUMENT = 4 * 1024 * 1024
+
+
+def registry():
+    db = sqlite3.connect(DATA / "files.sqlite")
+    db.execute("CREATE TABLE IF NOT EXISTS artifacts (path TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL)")
+    db.execute("CREATE TABLE IF NOT EXISTS roots (path TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL)")
+    return db
+
+
+def route(key, path):
+    return f"/f/{key}/{quote(path.name, safe='')}"
+
+
+def open_file(path, root):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    if root is None:
+        return os.open(path, flags)
+    # Open each component relative to the already-open parent. A renamed link
+    # cannot redirect a project request outside the authorized directory.
+    directory = os.open(root, flags | os.O_DIRECTORY)
+    try:
+        for part in path.relative_to(root).parts[:-1]:
+            child = os.open(part, flags | os.O_DIRECTORY, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        return os.open(path.name, flags, dir_fd=directory)
+    finally:
+        os.close(directory)
+
+
+def byte_range(header, size):
+    """Return (offset, length) for a single byte range, or None for a full response."""
+    if not header:
+        return None
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", header)
+    if not match or match.groups() == ("", ""):
+        return None  # Ignore unsupported units and multi-range requests.
+    first, last = match.groups()
+    if first:
+        start = int(first)
+        end = min(int(last), size - 1) if last else size - 1
+    else:
+        start, end = max(0, size - int(last)), size - 1
+    if start > end:
+        raise ValueError("range outside file")
+    return start, end - start + 1
+
+
+class Viewer(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.serve_file(False)
+
+    def do_GET(self):
+        self.serve_file(True)
+
+    def serve_file(self, body):
+        if self.headers.get("Host") != f"{HOST}:{PORT}":
+            return self.send_error(403)
+        parts = urlsplit(self.path)
+        url = parts.path
+        root, prefix = None, ""
+        if url.startswith("/ui/") and url[4:] in ASSETS:
+            name = url[4:]
+            return self.send_bytes((LIB / name).read_bytes(), ASSETS[name], body)
+        project = re.fullmatch(r"/p/([a-f0-9]{32})/(.+)", url)
+        if project:
+            with registry() as db:
+                row = db.execute("SELECT path FROM roots WHERE id = ?", (project[1],)).fetchone()
+            if not row:
+                return self.send_error(404)
+            root = Path(row[0])
+            items = unquote(project[2]).split("/")
+            if any(not item or item.startswith(".") or "\0" in item for item in items):
+                return self.send_error(404)
+            path = root.joinpath(*items)
+            prefix = f"/p/{project[1]}/"
+        else:
+            match = re.fullmatch(r"/(?:d/([a-f0-9]{32})|f/([a-f0-9]{32})/[^/]+)", url)
+            if not match:
+                return self.send_error(404)
+            key = match[1] or match[2]
+            with registry() as db:
+                row = db.execute("SELECT path FROM artifacts WHERE id = ?", (key,)).fetchone()
+            if not row:
+                return self.send_error(404)
+            path = Path(row[0])
+            canonical = route(key, path)
+            if match[1]:  # Preserve the first Mermaid viewer's URLs.
+                self.send_response(302)
+                self.send_header("Location", canonical)
+                self.end_headers()
+                return
+            if url != canonical:
+                return self.send_error(404)
+        try:
+            if path.resolve() != path:
+                return self.send_error(404)
+            fd = open_file(path, root)
+        except (OSError, RuntimeError):
+            return self.send_error(404)
+        with os.fdopen(fd, "rb") as file:
+            info = os.fstat(file.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return self.send_error(404)
+            size = info.st_size
+            formatted = path.suffix.lower() in FORMATS
+            if formatted and parts.query != "raw=1":
+                nonce = secrets.token_urlsafe(24)
+                source, error = "", None
+                if size > MAX_DOCUMENT:
+                    error = "This file exceeds the 4 MiB render limit. Open Raw to read it."
+                else:
+                    try:
+                        source = file.read(MAX_DOCUMENT + 1).decode("utf-8-sig")
+                    except UnicodeDecodeError:
+                        error = "This file is not UTF-8 text. Open Raw to view the original bytes."
+                try:
+                    data = page(path, source, "?raw=1", nonce, root, prefix, error)
+                except RecursionError:
+                    data = page(path, "", "?raw=1", nonce, error="Document nesting is too deep. Open Raw instead.")
+                policy = (f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; "
+                          "img-src 'self' data:; font-src 'self' data:; base-uri 'none'; "
+                          "form-action 'none'; frame-ancestors 'none'")
+                return self.send_bytes(data, "text/html; charset=utf-8", body, policy)
+            try:
+                span = byte_range(self.headers.get("Range"), size)
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.end_headers()
+                return
+            start, length = span or (0, size)
+            media = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+            if formatted:
+                media = "text/plain; charset=utf-8"
+            self.send_response(206 if span else 200)
+            self.send_header("Content-Type", media)
+            self.send_header("Content-Disposition", f"inline; filename*=UTF-8''{quote(path.name, safe='')}")
+            self.send_header("Content-Length", str(length))
+            self.send_header("Accept-Ranges", "bytes")
+            if span:
+                self.send_header("Content-Range", f"bytes {start}-{start+length-1}/{size}")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if media in ("text/html", "image/svg+xml", "application/xhtml+xml", "application/xml", "text/xml"):
+                self.send_header("Content-Security-Policy", "sandbox allow-scripts")
+            self.end_headers()
+            if body:
+                file.seek(start)
+                try:
+                    while length:
+                        chunk = file.read(min(length, 256 * 1024))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        length -= len(chunk)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+    def send_bytes(self, data, media, body, policy=None):
+        self.send_response(200)
+        self.send_header("Content-Type", media)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if policy:
+            self.send_header("Content-Security-Policy", policy)
+        self.end_headers()
+        if body:
+            self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("file", nargs="?", type=Path)
+    group.add_argument("--serve", action="store_true")
+    parser.add_argument("--root", type=Path, help="also serve non-hidden files under this directory for relative links")
+    args = parser.parse_args()
+    if args.serve:
+        ThreadingHTTPServer((HOST, PORT), Viewer).serve_forever()
+    else:
+        path = args.file.expanduser().resolve()
+        if not path.is_file():
+            parser.error("expected an existing regular file")
+        if args.root:
+            root = args.root.expanduser().resolve()
+            if not root.is_dir() or root not in path.parents:
+                parser.error("file must be inside --root")
+            relative = path.relative_to(root)
+            if any(part.startswith(".") for part in relative.parts):
+                parser.error("project links do not serve hidden files")
+            with registry() as db:
+                db.execute("INSERT OR IGNORE INTO roots VALUES (?, ?)", (str(root), secrets.token_hex(16)))
+                key, = db.execute("SELECT id FROM roots WHERE path = ?", (str(root),)).fetchone()
+            url = f"/p/{key}/{quote(relative.as_posix())}"
+        else:
+            with registry() as db:
+                db.execute("INSERT OR IGNORE INTO artifacts VALUES (?, ?)", (str(path), secrets.token_hex(16)))
+                key, = db.execute("SELECT id FROM artifacts WHERE path = ?", (str(path),)).fetchone()
+            url = route(key, path)
+        print(f"http://{HOST}:{PORT}{url}")
+
+
+if __name__ == "__main__":
+    main()

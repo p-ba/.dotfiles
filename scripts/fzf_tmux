@@ -7,11 +7,20 @@ _dotfiles_fzf_tmux() {
     emulate -L zsh
 
     local selected r_dir workspace_json workspace_refs workspace_ref session_name
+    local projects="${DOTFILES_PROJECTS_DIR:-$HOME/Projects}"
+    if [[ -z ${DOTFILES_PROJECTS_DIR:-} && $OSTYPE == darwin* ]]; then
+        projects="/Volumes/Projects"
+    fi
+    local -a roots=()
+    local root
+    for root in "${XDG_CONFIG_HOME:-$HOME/.config}" "$projects/alchemy" "$projects"; do
+        [[ -d $root ]] && roots+=("$root")
+    done
+    (( ${#roots} )) || return 0
 
     # A cancelled or failed picker must not change the caller's shell state.
     if ! selected="$(
-        find "$HOME/.config" "/Volumes/Projects/alchemy" "/Volumes/Projects" \
-            -mindepth 1 -maxdepth 1 -type d 2>/dev/null | fzf
+        find "${roots[@]}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | fzf
     )"; then
         return 0
     fi

@@ -1,10 +1,9 @@
 # Personal identity and machine-specific credentials belong in ~/.gitconfig.local.
-[include]
-	path = ~/.gitconfig.local
 [core]
 	editor = nvim
 	excludesfile = ~/.gitignore
-	pager = hunk pager
+	pager = "if command -v hunk >/dev/null; then exec hunk pager; \
+		elif command -v less >/dev/null; then exec less; else exec cat; fi"
 [diff]
     tool = smerge
 	algorithm = histogram
@@ -33,10 +32,10 @@
 	insteadOf = https://github.com/
 [protocol "file"]
 	allow = always
-[gpg]
-	program = /opt/homebrew/bin/gpg
 [filter "lfs"]
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
 	required = true
 	clean = git-lfs clean -- %f
+[include]
+	path = ~/.gitconfig.local

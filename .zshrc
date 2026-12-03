@@ -1,3 +1,7 @@
+if [[ -z ${PROFILE_LOADED:-} && -r $HOME/.profile ]]; then
+    . "$HOME/.profile"
+fi
+
 setopt inc_append_history
 [ -t 0 ] && [ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
 
@@ -5,7 +9,7 @@ setopt inc_append_history
 # terminals and scripted shells stay plain. If tmux fails we fall through to a
 # normal shell instead of losing the window.
 if [[ -o interactive && -z ${TMUX:-} && -t 0 && -t 1 ]] &&
-    [[ ${TERM_PROGRAM:-} == (ghostty|iTerm.app|Apple_Terminal) ]] &&
+    [[ ${TERM_PROGRAM:-} == (ghostty|iTerm.app|Apple_Terminal) || ( -n ${WT_SESSION:-} && -z ${TERM_PROGRAM:-} ) ]] &&
     (( $+commands[tmux] )); then
     if tmux has-session 2>/dev/null; then
         # No target: tmux resumes the most recently used session that isn't
@@ -20,10 +24,12 @@ bindkey -e
 
 [[ -o interactive ]] && [[ -t 0 ]] && stty -ixon 2>/dev/null || true
 
-reset_connection() {
-    sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
-    sudo ifconfig en0 down; sudo ifconfig en0 up
-}
+if [[ $OSTYPE == darwin* ]]; then
+    reset_connection() {
+        sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder
+        sudo ifconfig en0 down; sudo ifconfig en0 up
+    }
+fi
 
 _nvm_lazy_load() {
     unset -f nvm node npm npx 2>/dev/null || true
@@ -79,11 +85,15 @@ alias tree="tree --dirsfirst"
 etags() {
     ctags -R -e --exclude="*/node_modules/*" --exclude="*.min.js" --exclude="*.min.css" --exclude="*.map" "$@"
 }
-alias bash='/opt/homebrew/bin/bash'
-alias /bin/bash='/opt/homebrew/bin/bash'
-alias vim=nvim
-export EDITOR=nvim
-export VISUAL=nvim
+if [[ -n ${HOMEBREW_PREFIX:-} && -x $HOMEBREW_PREFIX/bin/bash ]]; then
+    alias bash='"$HOMEBREW_PREFIX/bin/bash"'
+    alias /bin/bash='"$HOMEBREW_PREFIX/bin/bash"'
+fi
+if (( $+commands[nvim] )); then
+    alias vim=nvim
+    export EDITOR=nvim
+    export VISUAL=nvim
+fi
 alias c=codex
 
 __docker_exec() {
@@ -127,4 +137,4 @@ if [ -s "$HOME/.bun/_bun" ]; then
 fi
 
 # opencode
-export PATH=/Users/pavel/.opencode/bin:$PATH
+export PATH="$HOME/.opencode/bin:$PATH"

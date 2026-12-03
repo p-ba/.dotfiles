@@ -24,6 +24,7 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOTFILES_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKUP_DIR="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 case "$(uname -s)" in
   Darwin)
@@ -31,8 +32,8 @@ case "$(uname -s)" in
     GHOSTTY_CONFIG="$HOME/Library/Application Support/com.mitchellh.ghostty/config"
     ;;
   Linux)
-    SUBLIME_USER_DIR="$HOME/.config/sublime-text/Packages/User"
-    GHOSTTY_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config"
+    SUBLIME_USER_DIR="$CONFIG_HOME/sublime-text/Packages/User"
+    GHOSTTY_CONFIG="$CONFIG_HOME/ghostty/config"
     ;;
   *) SUBLIME_USER_DIR=""; GHOSTTY_CONFIG="" ;;
 esac
@@ -187,7 +188,7 @@ bootstrap_git_identity() {
 }
 
 LINKS=(
-  ".config/nvim:$HOME/.config/nvim"
+  ".config/nvim:$CONFIG_HOME/nvim"
   ".emacs.d:$HOME/.emacs.d"
   ".tmux.conf:$HOME/.tmux.conf"
   ".tmux:$HOME/.tmux"

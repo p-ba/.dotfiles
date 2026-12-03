@@ -1,28 +1,39 @@
-# The following lines were added by Docker Desktop to add commands to your PATH.
-export PATH="$PATH:/Users/pavel/.docker/bin"
-# End of Docker Desktop section.
-
-PROFILE_LOADED=1
-export HOMEBREW_PREFIX="/opt/homebrew"
-export HOMEBREW_CELLAR="$HOMEBREW_PREFIX/Cellar"
-export HOMEBREW_REPOSITORY="$HOMEBREW_PREFIX"
-export PATH="$HOMEBREW_PREFIX/bin:$HOMEBREW_PREFIX/sbin:$PATH"
-export INFOPATH="$HOMEBREW_PREFIX/share/info:${INFOPATH:-}"
+export PROFILE_LOADED=1
+case "$(uname -s)" in
+  Darwin)
+    if [ -x /opt/homebrew/bin/brew ]; then
+        eval "$(/opt/homebrew/bin/brew shellenv sh)"
+    fi
+    if [ -d "${HOMEBREW_PREFIX:-/usr/local}/opt/openjdk/bin" ]; then
+        export PATH="${HOMEBREW_PREFIX:-/usr/local}/opt/openjdk/bin:$PATH"
+    fi
+    export PATH="/Applications/Sublime Text.app/Contents/SharedSupport/bin:$PATH"
+    toolbox_data="$HOME/Library/Application Support"
+    export PNPM_HOME="${PNPM_HOME:-$HOME/Library/pnpm}"
+    ;;
+  *)
+    toolbox_data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    export PNPM_HOME="${PNPM_HOME:-$toolbox_data/pnpm}"
+    ;;
+esac
+if [ -d "$toolbox_data/JetBrains/Toolbox/scripts" ]; then
+    export PATH="$PATH:$toolbox_data/JetBrains/Toolbox/scripts"
+fi
+unset toolbox_data
+if [ -d "$HOME/.docker/bin" ]; then
+    export PATH="$PATH:$HOME/.docker/bin"
+fi
 export EDITOR=vim
 export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
 export PATH="$PATH:$HOME/.local/bin"
 export PATH="$PATH:$HOME/.composer/vendor/bin"
-export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
 export PATH="$HOME/.local/nvim/bin:$PATH"
 export PATH="$HOME/.local/vim/bin:$PATH"
 
 if [ -r "$HOME/.phpbrew/bashrc" ]; then
     . "$HOME/.phpbrew/bashrc"
 fi
-
-# Added by Toolbox App
-export PATH="$PATH:$HOME/Library/Application Support/JetBrains/Toolbox/scripts"
 
 # NVM: load on first use (sourcing nvm.sh adds ~1s+ to every shell)
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
@@ -35,7 +46,6 @@ if [ -d "$NVM_DIR/versions/node" ]; then
 fi
 
 # pnpm
-export PNPM_HOME="$HOME/Library/pnpm"
 case ":$PATH:" in
   *":$PNPM_HOME:"*) ;;
   *) export PATH="$PNPM_HOME:$PATH" ;;
@@ -46,10 +56,6 @@ esac
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 # bun end
-
-case "$(uname -s)" in
-  Darwin) export PATH="/Applications/Sublime Text.app/Contents/SharedSupport/bin:$PATH" ;;
-esac
 
 # Use Sublime Text's normal window reuse; ProjectSidebarRestore adds opened roots.
 subl() {
@@ -74,3 +80,15 @@ fi
 if [ -r "$HOME/.profile.local" ]; then
     . "$HOME/.profile.local"
 fi
+
+# Use the Codex launcher shipped with ChatGPT.app so one app update covers both.
+if [ -x "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex" ]; then
+    export PATH="/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin:$PATH"
+fi
+
+# Login Bash reads .profile instead of .bashrc (including in WSL).
+case $- in
+    *i*) if [ -n "${BASH_VERSION:-}" ] && [ -z "${DOTFILES_BASHRC_LOADED:-}" ] && [ -r "$HOME/.bashrc" ]; then
+             . "$HOME/.bashrc"
+         fi ;;
+esac

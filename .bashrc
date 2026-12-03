@@ -1,9 +1,16 @@
-[ -f ~/.fzf.bash ] && source ~/.fzf.bash
-
 case $- in
-    *i*) [ -t 0 ] && stty -ixon 2>/dev/null || true ;;
+    *i*) ;;
+    *) return ;;
 esac
 
-alias vim='nvim'
+DOTFILES_BASHRC_LOADED=1
+if [ -z "${PROFILE_LOADED:-}" ] && [ -r "$HOME/.profile" ]; then
+    . "$HOME/.profile"
+fi
 
-. "$HOME/.cargo/env"
+[ -f ~/.fzf.bash ] && source ~/.fzf.bash
+[ -t 0 ] && stty -ixon 2>/dev/null || true
+
+if command -v nvim >/dev/null 2>&1; then
+    alias vim='nvim'
+fi

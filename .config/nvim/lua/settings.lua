@@ -84,7 +84,7 @@ vim.opt.clipboard:append("unnamedplus")
 
 vim.opt.swapfile = false
 vim.opt.backup = false
-vim.opt.undodir = os.getenv("HOME") .. "/.config/nvim/undodir"
+vim.opt.undodir = vim.fn.stdpath("config") .. "/undodir"
 vim.opt.undofile = true
 
 vim.opt.signcolumn = "yes"
